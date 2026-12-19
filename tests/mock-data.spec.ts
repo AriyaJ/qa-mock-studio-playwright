@@ -190,4 +190,105 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     expect(longThai.paragraph.length).toBe(300);
     expect(longThai.paragraph.length).toBeGreaterThanOrEqual(countGraphemes(longThai.paragraph));
   });
+
+  test('[Positive] enforces Min–Max length controls for Full Name, Email, and Address', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('15');
+    await dataPage.fullNameMaxInput.fill('30');
+    await dataPage.emailLenEnable.check();
+    await dataPage.emailMinInput.fill('15');
+    await dataPage.emailMaxInput.fill('35');
+    await dataPage.addressLenEnable.check();
+    await dataPage.addressMinInput.fill('40');
+    await dataPage.addressMaxInput.fill('80');
+
+    for (const lang of ['th', 'en'] as const) {
+      await dataPage.languageSelect.selectOption(lang);
+      await dataPage.countInput.fill('5');
+      await dataPage.generateBtn.click();
+
+      for (let i = 0; i < 5; i++) {
+        const rec = await dataPage.readRecord(i);
+        expect(rec.fullName.length).toBeGreaterThanOrEqual(15);
+        expect(rec.fullName.length).toBeLessThanOrEqual(30);
+        expect(rec.email.length).toBeGreaterThanOrEqual(15);
+        expect(rec.email.length).toBeLessThanOrEqual(35);
+        expect(rec.email).toMatch(/^[a-z0-9]+([._-]?[a-z0-9]+)*@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+        expect(rec.address.length).toBeGreaterThanOrEqual(40);
+        expect(rec.address.length).toBeLessThanOrEqual(80);
+      }
+    }
+  });
+
+  test('[Negative] rejects invalid Field Length Controls bounds and Min > Max', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('40');
+    await dataPage.fullNameMaxInput.fill('10');
+    await dataPage.generateBtn.click();
+    await expect(dataPage.errorBanner).toContainText('Full Name minimum length cannot be greater than maximum');
+
+    await dataPage.fullNameMinInput.fill('5');
+    await dataPage.fullNameMaxInput.fill('501');
+    await dataPage.generateBtn.click();
+    await expect(dataPage.errorBanner).toContainText('between 2 and 500');
+    await dataPage.fullNameLenEnable.uncheck();
+
+    await dataPage.emailLenEnable.check();
+    await dataPage.emailMinInput.fill('5');
+    await dataPage.emailMaxInput.fill('40');
+    await dataPage.generateBtn.click();
+    await expect(dataPage.errorBanner).toContainText('Email minimum length must be an integer between 6 and 254');
+    await dataPage.emailLenEnable.uncheck();
+
+    await dataPage.addressLenEnable.check();
+    await dataPage.addressMinInput.fill('20');
+    await dataPage.addressMaxInput.fill('1001');
+    await dataPage.generateBtn.click();
+    await expect(dataPage.errorBanner).toContainText('Address maximum length must be an integer between 5 and 1000');
+  });
+
+  test('[Edge] enforces exact min === max for Full Name, Email (6 and 120), and Address with Thai graphemes', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await dataPage.languageSelect.selectOption('th');
+    await dataPage.countInput.fill('3');
+    await dataPage.countModeSelect.selectOption('graphemes');
+
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('12');
+    await dataPage.fullNameMaxInput.fill('12');
+    await dataPage.emailLenEnable.check();
+    await dataPage.emailMinInput.fill('6');
+    await dataPage.emailMaxInput.fill('6');
+    await dataPage.addressLenEnable.check();
+    await dataPage.addressMinInput.fill('25');
+    await dataPage.addressMaxInput.fill('25');
+    await dataPage.generateBtn.click();
+
+    for (let i = 0; i < 3; i++) {
+      const rec = await dataPage.readRecord(i);
+      expect(countGraphemes(rec.fullName)).toBe(12);
+      expect(rec.email.length).toBe(6);
+      expect(rec.email).toMatch(/^[a-z0-9]@[a-z0-9]\.[a-z]{2}$/);
+      expect(countGraphemes(rec.address)).toBe(25);
+    }
+
+    await dataPage.emailMinInput.fill('120');
+    await dataPage.emailMaxInput.fill('120');
+    await dataPage.generateBtn.click();
+    const longRec = await dataPage.readRecord(0);
+    expect(longRec.email.length).toBe(120);
+    expect(longRec.email.split('@')[0].length).toBeLessThanOrEqual(64);
+    expect(longRec.email).toMatch(/^[a-z0-9]+([._-]?[a-z0-9]+)*@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+  });
 });
