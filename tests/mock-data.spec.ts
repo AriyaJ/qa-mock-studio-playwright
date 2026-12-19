@@ -334,4 +334,57 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     }
     await studio.langEnBtn.click();
   });
+
+  test('[Positive] displays equal-size 3-column BVA layout matching left card height with scrollbars and #1 numbering', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await studio.goto();
+
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('20');
+    await dataPage.fullNameMaxInput.fill('50');
+    await dataPage.generateBtn.click();
+
+    const inRangeSection = page.getByTestId('data-inrange-section');
+    const bvaSection = page.getByTestId('data-bva-section');
+    await expect(inRangeSection).toBeVisible();
+    await expect(bvaSection).toBeVisible();
+
+    const leftBox = await page.getByTestId('panel-mock-data').locator('.config-card').boundingBox();
+    const midBox = await inRangeSection.boundingBox();
+    const rightBox = await bvaSection.boundingBox();
+    expect(leftBox).not.toBeNull();
+    expect(midBox).not.toBeNull();
+    expect(rightBox).not.toBeNull();
+
+    expect(leftBox!.x).toBeLessThan(midBox!.x);
+    expect(midBox!.x).toBeLessThan(rightBox!.x);
+    expect(Math.abs(leftBox!.width - midBox!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(midBox!.width - rightBox!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(leftBox!.height - midBox!.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(leftBox!.height - rightBox!.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(leftBox!.y - midBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(leftBox!.y - rightBox!.y)).toBeLessThanOrEqual(1);
+
+    const midScroll = await inRangeSection.locator('.records-list').evaluate((el) => ({
+      overflowY: getComputedStyle(el).overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    const rightScroll = await bvaSection.locator('.records-list').evaluate((el) => ({
+      overflowY: getComputedStyle(el).overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(midScroll.overflowY).toBe('auto');
+    expect(midScroll.scrollHeight).toBeGreaterThan(midScroll.clientHeight);
+    expect(rightScroll.overflowY).toBe('auto');
+    expect(rightScroll.scrollHeight).toBeGreaterThan(rightScroll.clientHeight);
+
+    await expect(inRangeSection.locator('.record-index').nth(0)).toHaveText('#1');
+    await expect(inRangeSection.locator('.record-index').nth(1)).toHaveText('#2');
+    await expect(bvaSection.locator('.record-index').nth(0)).toHaveText('#1');
+    await expect(bvaSection.locator('.record-index').nth(1)).toHaveText('#2');
+  });
 });

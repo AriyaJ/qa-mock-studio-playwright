@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from 'pdf-lib';
 
 export function isValidThaiId(id: string): boolean {
   const clean = id.replace(/-/g, '').trim();
@@ -110,6 +110,50 @@ export async function verifyPdfFile(
     throw new Error(`Expected ${expectedPages} PDF page(s), got ${actualPages}.`);
   }
   return stat.size;
+}
+
+export async function verifyPdfThaiGlyphWidths(filePath: string): Promise<void> {
+  const bytes = fs.readFileSync(filePath);
+  const doc = await PDFDocument.load(bytes);
+  let cidFontDict: PDFDict | null = null;
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (obj instanceof PDFDict) {
+      const subtype = obj.get(PDFName.of('Subtype'));
+      if (subtype instanceof PDFName && subtype.decodeText() === 'CIDFontType2') {
+        cidFontDict = obj;
+        break;
+      }
+    }
+  }
+  if (!cidFontDict) {
+    throw new Error('PDF is missing embedded CIDFontType2 dictionary.');
+  }
+  const wObj = cidFontDict.lookup(PDFName.of('W'));
+  if (!(wObj instanceof PDFArray)) {
+    throw new Error('PDF CIDFontType2 is missing /W widths array.');
+  }
+  const startGlyph = wObj.lookup(0);
+  const widthList = wObj.lookup(1);
+  if (!(startGlyph instanceof PDFNumber) || startGlyph.asNumber() !== 0) {
+    throw new Error('PDF /W widths array must start at glyph ID 0.');
+  }
+  if (!(widthList instanceof PDFArray) || widthList.size() !== 777) {
+    throw new Error(
+      `PDF /W widths list expected 777 entries for Sarabun-Regular, got ${
+        widthList instanceof PDFArray ? widthList.size() : 'non-array'
+      }.`
+    );
+  }
+  for (const glyphId of [736, 739, 750, 761, 762]) {
+    const entry = widthList.lookup(glyphId);
+    if (!(entry instanceof PDFNumber) || entry.asNumber() !== 0) {
+      throw new Error(
+        `Thai GSUB combining glyph ${glyphId} expected width 0, got ${
+          entry instanceof PDFNumber ? entry.asNumber() : String(entry)
+        }.`
+      );
+    }
+  }
 }
 
 export async function verifyExcelFile(

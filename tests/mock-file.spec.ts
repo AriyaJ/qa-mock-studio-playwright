@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { MockFilePage } from '../pages/MockFilePage';
 import { MockStudioPage } from '../pages/MockStudioPage';
-import { verifyDocxFile, verifyExcelFile, verifyPdfFile } from '../utils/fileVerifiers';
+import {
+  verifyDocxFile,
+  verifyExcelFile,
+  verifyPdfFile,
+  verifyPdfThaiGlyphWidths,
+} from '../utils/fileVerifiers';
 
 test.describe('Mock File Generator (Positive, Negative, Edge)', () => {
   test('[Positive] generates Thai PDF with exact 3 pages (structure-only mode)', async ({ page }) => {
@@ -21,6 +26,7 @@ test.describe('Mock File Generator (Positive, Negative, Edge)', () => {
     const dl = await filePage.generateAndDownload();
     expect(dl.suggestedFilename()).toBe('thai-report.pdf');
     await verifyPdfFile((await dl.path())!, 3);
+    await verifyPdfThaiGlyphWidths((await dl.path())!);
   });
 
   test('[Positive] generates PDF with 2 pages AND exact 500 KB file size', async ({ page }) => {
