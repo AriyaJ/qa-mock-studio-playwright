@@ -167,6 +167,7 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     const dataPage = new MockDataPage(page);
     await studio.goto();
 
+    await dataPage.bvaEdgeToggle.uncheck();
     await dataPage.fullNameLenEnable.check();
     await dataPage.fullNameMinInput.fill('15');
     await dataPage.fullNameMaxInput.fill('30');
@@ -232,7 +233,7 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     await studio.goto();
 
     await dataPage.languageSelect.selectOption('th');
-    await dataPage.countInput.fill('3');
+    await dataPage.bvaEdgeToggle.uncheck();
 
     await dataPage.fullNameLenEnable.check();
     await dataPage.fullNameMinInput.fill('12');
@@ -243,6 +244,7 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     await dataPage.addressLenEnable.check();
     await dataPage.addressMinInput.fill('25');
     await dataPage.addressMaxInput.fill('25');
+    await dataPage.countInput.fill('3');
     await dataPage.generateBtn.click();
 
     for (let i = 0; i < 3; i++) {
@@ -260,6 +262,59 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     expect(longRec.email.length).toBe(120);
     expect(longRec.email.split('@')[0].length).toBeLessThanOrEqual(64);
     expect(longRec.email).toMatch(/^[a-z0-9]+([._-]?[a-z0-9]+)*@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+  });
+
+  test('[Positive] generates BVA Min-1 and Max+1 at #1 and #2 with dynamic count and full-range coverage', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await dataPage.languageSelect.selectOption('th');
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('6');
+    await dataPage.fullNameMaxInput.fill('8');
+
+    // Dynamic count auto-adjusts to 5 (2 BVA + 3 range: 6, 7, 8)
+    await expect(dataPage.countInput).toHaveValue('5');
+    await dataPage.generateBtn.click();
+
+    expect(await dataPage.recordCount()).toBe(5);
+    const lengths: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const rec = await dataPage.readRecord(i);
+      lengths.push(countGraphemes(rec.fullName));
+    }
+    expect(lengths).toEqual([5, 9, 6, 7, 8]);
+    await expect(page.getByTestId('data-record-card-0').getByTestId('data-record-bva-badge')).toContainText('Min−1');
+    await expect(page.getByTestId('data-record-card-1').getByTestId('data-record-bva-badge')).toContainText('Max+1');
+
+    // Disabling BVA auto-adjusts count to 3 (exact non-duplicate coverage: 6, 7, 8)
+    await dataPage.bvaEdgeToggle.uncheck();
+    await expect(dataPage.countInput).toHaveValue('3');
+    await dataPage.generateBtn.click();
+    const rangeOnly: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      rangeOnly.push(countGraphemes((await dataPage.readRecord(i)).fullName));
+    }
+    expect(rangeOnly).toEqual([6, 7, 8]);
+  });
+
+  test('[Edge] auto-adjusts wide range 2–50 with BVA to 51 records covering every boundary and value', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await dataPage.fullNameLenEnable.check();
+    await dataPage.fullNameMinInput.fill('2');
+    await dataPage.fullNameMaxInput.fill('50');
+    await expect(dataPage.countInput).toHaveValue('51');
+    await dataPage.generateBtn.click();
+
+    expect(await dataPage.recordCount()).toBe(51);
+    expect(countGraphemes((await dataPage.readRecord(0)).fullName)).toBe(1);
+    expect(countGraphemes((await dataPage.readRecord(1)).fullName)).toBe(51);
+    expect(countGraphemes((await dataPage.readRecord(2)).fullName)).toBe(2);
+    expect(countGraphemes((await dataPage.readRecord(50)).fullName)).toBe(50);
   });
 
   test('[Positive] aligns Length Mode select and Exact Chars input horizontally in EN and TH', async ({ page }) => {

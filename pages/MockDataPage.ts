@@ -27,6 +27,8 @@ export class MockDataPage {
   readonly addressLenEnable: Locator;
   readonly addressMinInput: Locator;
   readonly addressMaxInput: Locator;
+  readonly dynamicCountToggle: Locator;
+  readonly bvaEdgeToggle: Locator;
   readonly lengthModeSelect: Locator;
   readonly exactLengthInput: Locator;
   readonly minLengthInput: Locator;
@@ -56,6 +58,8 @@ export class MockDataPage {
     this.addressLenEnable = page.getByTestId('address-length-enable');
     this.addressMinInput = page.getByTestId('address-min-length');
     this.addressMaxInput = page.getByTestId('address-max-length');
+    this.dynamicCountToggle = page.getByTestId('field-dynamic-count-toggle');
+    this.bvaEdgeToggle = page.getByTestId('field-bva-edge-toggle');
     this.lengthModeSelect = page.getByTestId('paragraph-length-mode');
     this.exactLengthInput = page.getByTestId('paragraph-exact-length');
     this.minLengthInput = page.getByTestId('paragraph-min-length');
