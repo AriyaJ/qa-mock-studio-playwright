@@ -261,4 +261,22 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     expect(longRec.email.split('@')[0].length).toBeLessThanOrEqual(64);
     expect(longRec.email).toMatch(/^[a-z0-9]+([._-]?[a-z0-9]+)*@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
   });
+
+  test('[Positive] aligns Length Mode select and Exact Chars input horizontally in EN and TH', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    for (const langBtn of [studio.langEnBtn, studio.langThBtn]) {
+      await langBtn.click();
+      await dataPage.lengthModeSelect.selectOption('exact');
+      const modeBox = await dataPage.lengthModeSelect.boundingBox();
+      const exactBox = await dataPage.exactLengthInput.boundingBox();
+      expect(modeBox).not.toBeNull();
+      expect(exactBox).not.toBeNull();
+      expect(Math.abs(modeBox!.y - exactBox!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(modeBox!.height - exactBox!.height)).toBeLessThanOrEqual(1);
+    }
+    await studio.langEnBtn.click();
+  });
 });

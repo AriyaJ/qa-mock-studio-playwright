@@ -169,4 +169,52 @@ test.describe('Mock File Generator (Positive, Negative, Edge)', () => {
     expect(tail.toString('ascii')).toContain('%%EOF');
     fs.unlinkSync(maxPath!);
   });
+
+  test('[Positive] updates Document Specification in real time and displays only the selected format', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const filePage = new MockFilePage(page);
+    await studio.goto();
+    await studio.openTab('file');
+
+    // PDF selected: only PDF + Cap cards rendered
+    await filePage.typeSelect.selectOption('pdf');
+    await expect(page.getByTestId('spec-card-pdf')).toBeVisible();
+    await expect(page.getByTestId('spec-card-xlsx')).toHaveCount(0);
+    await expect(page.getByTestId('spec-card-docx')).toHaveCount(0);
+    await expect(page.getByTestId('spec-card-cap')).toBeVisible();
+
+    await filePage.fileNameInput.fill('live-report');
+    await filePage.pagesInput.fill('7');
+    await filePage.pdfContentSelect.selectOption('table');
+    await filePage.setTargetSize('2', 'MB');
+    await expect(page.getByTestId('spec-filename')).toHaveText('live-report.pdf');
+    await expect(page.getByTestId('spec-structure')).toContainText('7 page(s)');
+    await expect(page.getByTestId('spec-structure')).toContainText('Table');
+    await expect(page.getByTestId('spec-target-size')).toContainText('2 MB');
+
+    // Switch to Excel: only Excel + Cap cards rendered
+    await filePage.typeSelect.selectOption('xlsx');
+    await expect(page.getByTestId('spec-card-xlsx')).toBeVisible();
+    await expect(page.getByTestId('spec-card-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('spec-card-docx')).toHaveCount(0);
+    await filePage.sheetsInput.fill('4');
+    await filePage.rowsInput.fill('25');
+    await expect(page.getByTestId('spec-filename')).toHaveText('live-report.xlsx');
+    await expect(page.getByTestId('spec-structure')).toContainText('4 sheet(s) × 25 row(s)');
+    await expect(page.getByTestId('spec-structure')).toContainText('100');
+
+    // Switch to Word: only Word + Cap cards rendered
+    await filePage.typeSelect.selectOption('docx');
+    await expect(page.getByTestId('spec-card-docx')).toBeVisible();
+    await expect(page.getByTestId('spec-card-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('spec-card-xlsx')).toHaveCount(0);
+    await filePage.pagesInput.fill('5');
+    await expect(page.getByTestId('spec-filename')).toHaveText('live-report.docx');
+    await expect(page.getByTestId('spec-structure')).toContainText('5 page(s)');
+    await expect(page.getByTestId('spec-structure')).toContainText('4 page break(s)');
+
+    // Over-limit shows live warning in spec card
+    await filePage.setTargetSize('151', 'MB');
+    await expect(page.getByTestId('spec-target-size')).toContainText('150 MB');
+  });
 });
