@@ -5,7 +5,18 @@ import { MockStudioPage } from '../pages/MockStudioPage';
 import { countGraphemes, isValidThaiId } from '../utils/fileVerifiers';
 
 test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
-  test('[Positive] generates Thai personal data with valid Mod 11 ID, phone, and matched address', async ({ page }) => {
+  test('[Positive] removes Random Seed, Code Units, and Strict Cutting controls', async ({ page }) => {
+    const studio = new MockStudioPage(page);
+    const dataPage = new MockDataPage(page);
+    await studio.goto();
+
+    await expect(page.getByTestId('data-seed-input')).toHaveCount(0);
+    await expect(page.getByTestId('paragraph-count-mode')).toHaveCount(0);
+    await expect(page.getByTestId('paragraph-cut-mode')).toHaveCount(0);
+    await expect(dataPage.modeNote).toBeVisible();
+  });
+
+  test('[Positive] generates Thai personal data with valid Mod 11 ID, phone, address, and exact visible chars', async ({ page }) => {
     const studio = new MockStudioPage(page);
     const dataPage = new MockDataPage(page);
     await studio.goto();
@@ -26,7 +37,8 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
       expect(rec.address).toMatch(/\d{5}$/);
       expect(rec.email).toContain('@');
       expect(rec.birthDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(rec.paragraph.length).toBe(120);
+      expect(countGraphemes(rec.paragraph)).toBe(120);
+      expect(rec.charCountText).toContain('120');
     }
   });
 
@@ -56,86 +68,53 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     expect(rec1.fullName).toMatch(/^[A-Za-z.\s]+$/);
   });
 
-  test('[Positive] enforces exact length in codeUnits and graphemes modes for Thai', async ({ page }) => {
+  test('[Positive] enforces range length mode (Min–Max) using visible chars & Word-Safe cut', async ({ page }) => {
     const studio = new MockStudioPage(page);
     const dataPage = new MockDataPage(page);
     await studio.goto();
 
     await dataPage.languageSelect.selectOption('th');
-    await dataPage.countInput.fill('1');
-    await dataPage.lengthModeSelect.selectOption('exact');
-    await dataPage.exactLengthInput.fill('150');
-    await dataPage.countModeSelect.selectOption('codeUnits');
-    await dataPage.generateBtn.click();
-
-    const cuRec = await dataPage.readRecord(0);
-    expect(cuRec.paragraph.length).toBe(150);
-
-    await dataPage.countModeSelect.selectOption('graphemes');
-    await dataPage.exactLengthInput.fill('80');
-    await dataPage.generateBtn.click();
-
-    const gRec = await dataPage.readRecord(0);
-    expect(countGraphemes(gRec.paragraph)).toBe(80);
-  });
-
-  test('[Positive] supports range length mode (Min–Max) with wordSafe cut', async ({ page }) => {
-    const studio = new MockStudioPage(page);
-    const dataPage = new MockDataPage(page);
-    await studio.goto();
-
-    await dataPage.languageSelect.selectOption('en');
     await dataPage.countInput.fill('5');
     await dataPage.lengthModeSelect.selectOption('range');
     await dataPage.minLengthInput.fill('50');
     await dataPage.maxLengthInput.fill('100');
-    await dataPage.cutModeSelect.selectOption('wordSafe');
     await dataPage.generateBtn.click();
 
     for (let i = 0; i < 5; i++) {
       const rec = await dataPage.readRecord(i);
-      expect(rec.paragraph.length).toBeGreaterThanOrEqual(50);
-      expect(rec.paragraph.length).toBeLessThanOrEqual(100);
+      const len = countGraphemes(rec.paragraph);
+      expect(len).toBeGreaterThanOrEqual(50);
+      expect(len).toBeLessThanOrEqual(100);
     }
   });
 
-  test('[Positive] produces deterministic output with the same seed and exports valid JSON & CSV', async ({ page }) => {
+  test('[Positive] exports valid JSON and CSV (UTF-8 BOM) with ParagraphLength', async ({ page }) => {
     const studio = new MockStudioPage(page);
     const dataPage = new MockDataPage(page);
     await studio.goto();
 
-    await dataPage.seedInput.fill('pw-seed-99');
     await dataPage.countInput.fill('3');
     await dataPage.generateBtn.click();
-    const firstRun = await dataPage.readRecord(0);
-
-    await dataPage.languageSelect.selectOption('en');
-    await dataPage.generateBtn.click();
-
-    await dataPage.languageSelect.selectOption('th');
-    await dataPage.seedInput.fill('pw-seed-99');
-    await dataPage.generateBtn.click();
-    const secondRun = await dataPage.readRecord(0);
-    expect(secondRun).toEqual(firstRun);
 
     const jsonDownload = await dataPage.exportJson();
     const jsonPath = await jsonDownload.path();
     const parsedJson = JSON.parse(fs.readFileSync(jsonPath!, 'utf8'));
     expect(parsedJson).toHaveLength(3);
     expect(isValidThaiId(parsedJson[0].thaiId)).toBe(true);
+    expect(typeof parsedJson[0].paragraphLength).toBe('number');
 
     const csvDownload = await dataPage.exportCsv();
     const csvPath = await csvDownload.path();
     const csvRaw = fs.readFileSync(csvPath!);
-    // Verify UTF-8 BOM (EF BB BF) for clean Thai display in Excel
     expect(csvRaw[0]).toBe(0xef);
     expect(csvRaw[1]).toBe(0xbb);
     expect(csvRaw[2]).toBe(0xbf);
     const lines = csvRaw.toString('utf8').trim().split(/\r?\n/);
-    expect(lines).toHaveLength(4); // header + 3 records
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toContain('ParagraphLength');
   });
 
-  test('[Negative] rejects invalid record counts (0, -5, 1001)', async ({ page }) => {
+  test('[Negative] rejects invalid record counts (0, -5, 1001, abc)', async ({ page }) => {
     const studio = new MockStudioPage(page);
     const dataPage = new MockDataPage(page);
     await studio.goto();
@@ -168,7 +147,7 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     await expect(dataPage.errorBanner).toContainText('cannot be greater than maximum');
   });
 
-  test('[Edge] supports 1-character paragraph and confirms Thai codeUnits >= graphemes', async ({ page }) => {
+  test('[Edge] supports 1 visible Thai character paragraph', async ({ page }) => {
     const studio = new MockStudioPage(page);
     const dataPage = new MockDataPage(page);
     await studio.goto();
@@ -176,19 +155,11 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
     await dataPage.languageSelect.selectOption('th');
     await dataPage.countInput.fill('1');
     await dataPage.exactLengthInput.fill('1');
-    await dataPage.countModeSelect.selectOption('graphemes');
     await dataPage.generateBtn.click();
 
     const oneChar = await dataPage.readRecord(0);
     expect(countGraphemes(oneChar.paragraph)).toBe(1);
     expect(oneChar.paragraph.trim().length).toBeGreaterThan(0);
-
-    await dataPage.exactLengthInput.fill('300');
-    await dataPage.countModeSelect.selectOption('codeUnits');
-    await dataPage.generateBtn.click();
-    const longThai = await dataPage.readRecord(0);
-    expect(longThai.paragraph.length).toBe(300);
-    expect(longThai.paragraph.length).toBeGreaterThanOrEqual(countGraphemes(longThai.paragraph));
   });
 
   test('[Positive] enforces Min–Max length controls for Full Name, Email, and Address', async ({ page }) => {
@@ -213,13 +184,13 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
 
       for (let i = 0; i < 5; i++) {
         const rec = await dataPage.readRecord(i);
-        expect(rec.fullName.length).toBeGreaterThanOrEqual(15);
-        expect(rec.fullName.length).toBeLessThanOrEqual(30);
+        expect(countGraphemes(rec.fullName)).toBeGreaterThanOrEqual(15);
+        expect(countGraphemes(rec.fullName)).toBeLessThanOrEqual(30);
         expect(rec.email.length).toBeGreaterThanOrEqual(15);
         expect(rec.email.length).toBeLessThanOrEqual(35);
         expect(rec.email).toMatch(/^[a-z0-9]+([._-]?[a-z0-9]+)*@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
-        expect(rec.address.length).toBeGreaterThanOrEqual(40);
-        expect(rec.address.length).toBeLessThanOrEqual(80);
+        expect(countGraphemes(rec.address)).toBeGreaterThanOrEqual(40);
+        expect(countGraphemes(rec.address)).toBeLessThanOrEqual(80);
       }
     }
   });
@@ -262,7 +233,6 @@ test.describe('Mock Data Generator (Positive, Negative, Edge)', () => {
 
     await dataPage.languageSelect.selectOption('th');
     await dataPage.countInput.fill('3');
-    await dataPage.countModeSelect.selectOption('graphemes');
 
     await dataPage.fullNameLenEnable.check();
     await dataPage.fullNameMinInput.fill('12');

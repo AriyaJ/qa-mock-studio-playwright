@@ -10,6 +10,9 @@ export class MockStudioPage {
   readonly panelData: Locator;
   readonly panelImage: Locator;
   readonly panelFile: Locator;
+  readonly langEnBtn: Locator;
+  readonly langThBtn: Locator;
+  readonly themeToggleBtn: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -19,6 +22,9 @@ export class MockStudioPage {
     this.panelData = page.getByTestId('panel-mock-data');
     this.panelImage = page.getByTestId('panel-mock-image');
     this.panelFile = page.getByTestId('panel-mock-file');
+    this.langEnBtn = page.getByTestId('ui-lang-en');
+    this.langThBtn = page.getByTestId('ui-lang-th');
+    this.themeToggleBtn = page.getByTestId('theme-toggle');
   }
 
   async goto(): Promise<void> {

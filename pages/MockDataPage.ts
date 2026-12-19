@@ -15,7 +15,6 @@ export class MockDataPage {
   readonly page: Page;
   readonly languageSelect: Locator;
   readonly countInput: Locator;
-  readonly seedInput: Locator;
   readonly prefixToggle: Locator;
   readonly phoneHyphenToggle: Locator;
   readonly idHyphenToggle: Locator;
@@ -32,8 +31,7 @@ export class MockDataPage {
   readonly exactLengthInput: Locator;
   readonly minLengthInput: Locator;
   readonly maxLengthInput: Locator;
-  readonly countModeSelect: Locator;
-  readonly cutModeSelect: Locator;
+  readonly modeNote: Locator;
   readonly generateBtn: Locator;
   readonly copyJsonBtn: Locator;
   readonly exportJsonBtn: Locator;
@@ -46,7 +44,6 @@ export class MockDataPage {
     this.page = page;
     this.languageSelect = page.getByTestId('data-language-select');
     this.countInput = page.getByTestId('data-count-input');
-    this.seedInput = page.getByTestId('data-seed-input');
     this.prefixToggle = page.getByTestId('data-prefix-toggle');
     this.phoneHyphenToggle = page.getByTestId('data-phone-hyphen-toggle');
     this.idHyphenToggle = page.getByTestId('data-id-hyphen-toggle');
@@ -63,8 +60,7 @@ export class MockDataPage {
     this.exactLengthInput = page.getByTestId('paragraph-exact-length');
     this.minLengthInput = page.getByTestId('paragraph-min-length');
     this.maxLengthInput = page.getByTestId('paragraph-max-length');
-    this.countModeSelect = page.getByTestId('paragraph-count-mode');
-    this.cutModeSelect = page.getByTestId('paragraph-cut-mode');
+    this.modeNote = page.getByTestId('paragraph-mode-note');
     this.generateBtn = page.getByTestId('btn-generate-data');
     this.copyJsonBtn = page.getByTestId('btn-copy-json');
     this.exportJsonBtn = page.getByTestId('btn-export-json');
